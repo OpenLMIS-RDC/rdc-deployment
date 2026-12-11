@@ -56,7 +56,19 @@ else
   echo "Docker $DOCKER_SERVER_VERSION - no old-Docker workarounds needed."
 fi
 
-make up
+# The OpenLMIS services were just recreated on this host; while they start, the
+# load spikes and the Airflow scheduler health check (`airflow jobs check`,
+# 10s timeout) can fail its retries and mark the container unhealthy, which
+# fails `make up`. It recovers on its own once the load drops, so retry.
+for attempt in 1 2 3 4; do
+  make up && break
+  if [ "$attempt" = 4 ]; then
+    echo "ERROR: make up still failing after $attempt attempts." >&2
+    exit 1
+  fi
+  echo "make up failed (attempt $attempt/4) - retrying in 180s once the host load settles..."
+  sleep 180
+done
 
 # --- CDC objects on the source RDS -------------------------------------------
 # The idempotent CDC bootstrap SQL is re-applied on EVERY deploy: a restore
