@@ -57,7 +57,7 @@ services:
 
   openlmis-ui:
     restart: always
-    image: openlmis/openlmis-ui:${OL_UI_VERSION}
+    image: openlmisrdc/openlmis-ui:${OL_UI_VERSION}
     env_file: settings.env
     environment:
       BASE_PATH: /v2
