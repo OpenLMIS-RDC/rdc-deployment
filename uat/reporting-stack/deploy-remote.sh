@@ -127,10 +127,12 @@ EMBED_SQL=""
 for f in .packages/core/superset/assets/embedded.yaml .packages/extensions/*/superset/assets/embedded.yaml; do
   [ -f "$f" ] || continue
   while read -r slug uuid; do
-    EMBED_SQL+="DELETE FROM embedded_dashboards WHERE dashboard_id = (SELECT id FROM dashboards WHERE slug = '$slug') AND uuid <> '$uuid';
+    # embedded_dashboards has no unique constraint (not even on uuid), so
+    # replace instead of upserting: drop this dashboard's rows and any row with
+    # this uuid, then insert. Inside one transaction, so it is safe to repeat.
+    EMBED_SQL+="DELETE FROM embedded_dashboards WHERE uuid = '$uuid' OR dashboard_id IN (SELECT id FROM dashboards WHERE slug = '$slug');
 INSERT INTO embedded_dashboards (uuid, dashboard_id, allow_domain_list, created_on, changed_on)
-  SELECT '$uuid', id, '${SUPERSET_EMBEDDING_ORIGINS//\'/\'\'}', now(), now() FROM dashboards WHERE slug = '$slug'
-  ON CONFLICT (uuid) DO UPDATE SET dashboard_id = EXCLUDED.dashboard_id, allow_domain_list = EXCLUDED.allow_domain_list, changed_on = now();
+  SELECT '$uuid', id, '${SUPERSET_EMBEDDING_ORIGINS//\'/\'\'}', now(), now() FROM dashboards WHERE slug = '$slug';
 "
   done < <(sed -n 's/^\([A-Za-z0-9_-]\{1,\}\):[[:space:]]*\([0-9a-f-]\{36\}\).*/\1 \2/p' "$f")
 done
