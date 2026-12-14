@@ -1,19 +1,20 @@
 services:
 
   consul:
-    command: -server -bootstrap
-    image: gliderlabs/consul-server
+    image: hashicorp/consul:${OL_CONSUL_VERSION}
+    command: agent -server -bootstrap-expect=1 -ui -client=0.0.0.0
+    environment:
+      CONSUL_BIND_INTERFACE: eth0
     ports:
-      - "8300"
-      - "8400"
+      - "8300:8300"
       - "8500:8500"
-      - "53"
+      - "8600:8600/tcp"
+      - "8600:8600/udp"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-s", "http://127.0.0.1:8500/v1/status/leader"]
-      interval: 10s
-      timeout: 10s
-      retries: 12
-      start_period: 40s
+      test: ["CMD", "curl", "-f", "http://localhost:8500/v1/status/leader"]
+      interval: 30s
+      timeout: 5s
+      retries: 10
 
   nginx:
     image: openlmis/nginx:${OL_NGINX_VERSION}
@@ -28,6 +29,10 @@ services:
     depends_on:
       consul:
         condition: service_healthy
+    ulimits:
+      nofile:
+        soft: 20000
+        hard: 40000
 
   ui:
     restart: always
@@ -36,10 +41,38 @@ services:
     depends_on:
       consul:
         condition: service_healthy
+      # Services from which data is being taken during logging in
+      referencedata:
+        condition: service_healthy
+      auth:
+        condition: service_healthy
+      notification:
+        condition: service_healthy
+      report:
+        condition: service_healthy
+      fulfillment:
+        condition: service_healthy
+      stockmanagement:
+        condition: service_healthy
+
+  openlmis-ui:
+    restart: always
+    image: openlmis/openlmis-ui:${OL_UI_VERSION}
+    env_file: settings.env
+    environment:
+      BASE_PATH: /v2
+    depends_on:
+      consul:
+        condition: service_healthy
 
   requisition:
     restart: always
     image: openlmis/requisition:${OL_REQUISITION_VERSION}
+    labels:
+      monitoring.scrape: "true"
+      monitoring.port: "8080"
+      monitoring.path: "/actuator/prometheus"
+      monitoring.service: "requisition"
     env_file: settings.env
     environment:
       JAVA_OPTS: '-server -Xmx1536m -Dlogging.config=/config/log/logback.xml -Dflyway.locations=classpath:db/migration'
@@ -47,14 +80,27 @@ services:
       - 'service-config:/config'
       - 'syslog:/var/log'
     depends_on:
+      service-configuration:
+        condition: service_completed_successfully
       log:
         condition: service_started
       consul:
         condition: service_healthy
+    healthcheck:
+      test: "wget --spider http://localhost:8080/actuator/health || exit 1"
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 20m
 
   referencedata:
     restart: always
     image: openlmis/referencedata:${OL_REFERENCEDATA_VERSION}
+    labels:
+      monitoring.scrape: "true"
+      monitoring.port: "8080"
+      monitoring.path: "/actuator/prometheus"
+      monitoring.service: "referencedata"
     env_file: settings.env
     environment:
       JAVA_OPTS: '-server -Xmx1536m -Dlogging.config=/config/log/logback.xml -Dflyway.locations=classpath:db/migration'
@@ -62,14 +108,27 @@ services:
       - 'service-config:/config'
       - 'syslog:/var/log'
     depends_on:
+      service-configuration:
+        condition: service_completed_successfully
       log:
         condition: service_started
       consul:
         condition: service_healthy
+    healthcheck:
+      test: "wget --spider http://localhost:8080/actuator/health || exit 1"
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 20m
 
   auth:
     restart: always
     image: openlmis/auth:${OL_AUTH_VERSION}
+    labels:
+      monitoring.scrape: "true"
+      monitoring.port: "8080"
+      monitoring.path: "/actuator/prometheus"
+      monitoring.service: "auth"
     env_file: settings.env
     environment:
       JAVA_OPTS: '-server -Xmx512m -Dlogging.config=/config/log/logback.xml -Dflyway.locations=classpath:db/migration'
@@ -78,14 +137,27 @@ services:
       - 'auth-tomcat-log:/var/log/auth-tomcat'
       - 'syslog:/var/log'
     depends_on:
+      service-configuration:
+        condition: service_completed_successfully
       log:
         condition: service_started
       consul:
         condition: service_healthy
+    healthcheck:
+      test: "wget --spider http://localhost:8080/actuator/health || exit 1"
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 20m
 
   notification:
     restart: always
     image: openlmis/notification:${OL_NOTIFICATION_VERSION}
+    labels:
+      monitoring.scrape: "true"
+      monitoring.port: "8080"
+      monitoring.path: "/actuator/prometheus"
+      monitoring.service: "notification"
     env_file: settings.env
     environment:
       JAVA_OPTS: '-server -Xmx512m -Dlogging.config=/config/log/logback.xml -Dflyway.locations=classpath:db/migration'
@@ -93,29 +165,63 @@ services:
       - 'service-config:/config'
       - 'syslog:/var/log'
     depends_on:
+      service-configuration:
+        condition: service_completed_successfully
       log:
         condition: service_started
       consul:
         condition: service_healthy
+    healthcheck:
+      test: "wget --spider http://localhost:8080/actuator/health || exit 1"
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 20m
 
   fulfillment:
     restart: always
     image: openlmis/fulfillment:${OL_FULFILLMENT_VERSION}
+    labels:
+      monitoring.scrape: "true"
+      monitoring.port: "8080"
+      monitoring.path: "/actuator/prometheus"
+      monitoring.service: "fulfillment"
     env_file: settings.env
     environment:
       JAVA_OPTS: '-server -Xmx1024m -Dlogging.config=/config/log/logback.xml -Dflyway.locations=classpath:db/migration'
     volumes:
       - 'service-config:/config'
       - 'syslog:/var/log'
+      - 'fulfillment-extensions:/extensions'
     depends_on:
+      service-configuration:
+        condition: service_completed_successfully
+      fulfillment-extension:
+        condition: service_completed_successfully
       log:
         condition: service_started
       consul:
         condition: service_healthy
+    healthcheck:
+      test: "wget --spider http://localhost:8080/actuator/health || exit 1"
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 20m
+
+  fulfillment-extension:
+    image: openlmisrdc/fulfillment-extension:${DRC_FULFILLMENT_EXTENSION_VERSION}
+    volumes:
+      - 'fulfillment-extensions:/extensions'
 
   cce:
     restart: always
     image: openlmis/cce:${OL_CCE_VERSION}
+    labels:
+      monitoring.scrape: "true"
+      monitoring.port: "8080"
+      monitoring.path: "/actuator/prometheus"
+      monitoring.service: "cce"
     env_file: settings.env
     environment:
       JAVA_OPTS: '-server -Xmx1024m -Dlogging.config=/config/log/logback.xml -Dflyway.locations=classpath:db/migration'
@@ -123,6 +229,8 @@ services:
       - 'service-config:/config'
       - 'syslog:/var/log'
     depends_on:
+      service-configuration:
+        condition: service_completed_successfully
       log:
         condition: service_started
       consul:
@@ -131,6 +239,11 @@ services:
   stockmanagement:
     restart: always
     image: openlmis/stockmanagement:${OL_STOCKMANAGEMENT_VERSION}
+    labels:
+      monitoring.scrape: "true"
+      monitoring.port: "8080"
+      monitoring.path: "/actuator/prometheus"
+      monitoring.service: "stockmanagement"
     env_file: settings.env
     environment:
       JAVA_OPTS: '-server -Xmx1536m -Dlogging.config=/config/log/logback.xml -Dflyway.locations=classpath:db/migration'
@@ -138,14 +251,27 @@ services:
       - 'service-config:/config'
       - 'syslog:/var/log'
     depends_on:
+      service-configuration:
+        condition: service_completed_successfully
       log:
         condition: service_started
       consul:
         condition: service_healthy
+    healthcheck:
+      test: "wget --spider http://localhost:8080/actuator/health || exit 1"
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 20m
 
   report:
     restart: always
     image: openlmisrdc/report:${DRC_REPORT_VERSION}
+    labels:
+      monitoring.scrape: "true"
+      monitoring.port: "8080"
+      monitoring.path: "/actuator/prometheus"
+      monitoring.service: "report"
     env_file: settings.env
     environment:
       JAVA_OPTS: '-server -Xmx2560m -Dlogging.config=/config/log/logback.xml -Dflyway.locations=classpath:db/migration'
@@ -153,10 +279,18 @@ services:
       - 'service-config:/config'
       - 'syslog:/var/log'
     depends_on:
+      service-configuration:
+        condition: service_completed_successfully
       log:
         condition: service_started
       consul:
         condition: service_healthy
+    healthcheck:
+      test: "wget --spider http://localhost:8080/actuator/health || exit 1"
+      interval: 30s
+      timeout: 5s
+      retries: 10
+      start_period: 20m
 
   hapifhir:
     restart: always
@@ -168,6 +302,8 @@ services:
       - 'service-config:/config'
       - 'syslog:/var/log'
     depends_on:
+      service-configuration:
+        condition: service_completed_successfully
       log:
         condition: service_started
       consul:
@@ -180,7 +316,7 @@ services:
       - 'syslog:/var/log'
     depends_on:
       service-configuration:
-        condition: service_started
+        condition: service_completed_successfully
       consul:
         condition: service_healthy
 
@@ -192,19 +328,21 @@ services:
     restart: unless-stopped
     volumes:
       - '/:/host:ro,rslave'
-      - '/run/udev/data:/run/udev/data:ro'
     ports:
       - "9100:9100"
 
   promtail:
     image: grafana/promtail:${PROMTAIL_VERSION}
     volumes:
-      - ./config/promtail/promtail-config.yaml:/etc/promtail/promtail-config.yaml:ro
+      - 'service-config:/config:ro'
       - /var/log:/var/log:ro
       - /var/run/docker.sock:/var/run/docker.sock
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
-    command: -config.file=/etc/promtail/promtail-config.yaml
+    command: -config.file=/config/promtail/promtail-config.yaml
     restart: unless-stopped
+    depends_on:
+      service-configuration:
+        condition: service_completed_successfully
 
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:${CADVISOR_VERSION}
@@ -244,4 +382,6 @@ volumes:
   consul-template-log:
     external: false
   service-config:
+    external: false
+  fulfillment-extensions:
     external: false
