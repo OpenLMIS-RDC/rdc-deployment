@@ -31,8 +31,8 @@ DNS A record -> NLB (public EIP)
 ```
 
 - The instance keeps its own Elastic IP for outbound traffic (docker pulls,
-  promtail, database access) - external allowlists (e.g. Loki 3100 on the
-  monitoring server) must reference this `public_ip` output, not the NLB IP.
+  monitoring agent, database access) - external allowlists must reference this
+  `public_ip` output, not the NLB IP.
 - `admin_cidrs` must include the VPC CIDR (NLB health checks) and the Jenkins
   egress IP, besides the operators' addresses.
 - Superset's plain-HTTP 8088 is only reachable from the ALB security group;
@@ -115,7 +115,7 @@ to the bucket must be treated as access to the secrets.
    `./upload_certs.sh <env>_env <ssh-key>`, then the dockerd systemd override
    on the server).
 3. Allow the instance's `public_ip` output on external systems that receive
-   traffic from it (e.g. Loki 3100 on the monitoring server).
+   traffic from it.
 4. If the module created a new parameter group (or the instance was restored
    from a snapshot), reboot the RDS instance once so static parameters such as
    `rds.logical_replication` take effect.

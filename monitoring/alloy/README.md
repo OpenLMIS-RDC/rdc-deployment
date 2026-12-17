@@ -44,9 +44,7 @@ The host's Docker engine must be 20.10 or newer.
 The agent scrapes containers labelled `monitoring.scrape: "true"`, at
 `monitoring.port` + `monitoring.path`, named by `monitoring.service` (see
 `uat/docker-compose.yml`). Labels apply on the next app deploy. They are set
-on dev and uat only: prod runs service versions from before
-`/actuator/prometheus`; label it when it is upgraded to OpenLMIS 3.20.
-`hapifhir` is not scraped.
+on dev, uat and prod. `hapifhir` is not scraped.
 
 ## PostgreSQL
 

@@ -33,7 +33,7 @@ echo "Navigating to: $ENV_PATH"
 cd "$ENV_PATH"
 
 echo "Cleaning up existing containers and volumes for $TARGET_ENV..."
-docker compose down -v
+docker compose down -v --remove-orphans
 
 echo "Pulling latest images..."
 docker compose pull

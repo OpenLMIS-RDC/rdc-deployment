@@ -310,46 +310,6 @@ services:
       consul:
         condition: service_healthy
 
-  node-exporter:
-    image: prom/node-exporter:${NODE_EXPORTER_VERSION}
-    command:
-      - '--path.rootfs=/host'
-    pid: host
-    restart: unless-stopped
-    volumes:
-      - '/:/host:ro,rslave'
-    ports:
-      - "9100:9100"
-
-  promtail:
-    image: grafana/promtail:${PROMTAIL_VERSION}
-    volumes:
-      - 'service-config:/config:ro'
-      - /var/log:/var/log:ro
-      - /var/run/docker.sock:/var/run/docker.sock
-      - /var/lib/docker/containers:/var/lib/docker/containers:ro
-    command: -config.file=/config/promtail/promtail-config.yaml
-    restart: unless-stopped
-    depends_on:
-      service-configuration:
-        condition: service_completed_successfully
-
-  cadvisor:
-    image: gcr.io/cadvisor/cadvisor:${CADVISOR_VERSION}
-    restart: unless-stopped
-    privileged: true
-    volumes:
-      - /:/rootfs:ro
-      - /var/run:/var/run:ro
-      - /sys:/sys:ro
-      - /var/lib/docker/:/var/lib/docker:ro
-      - /dev/disk/:/dev/disk:ro
-      - /sys/fs/cgroup:/sys/fs/cgroup:ro
-    devices:
-      - /dev/kmsg
-    ports:
-      - "9180:8080"
-
   service-configuration:
     build:
       context: ./config

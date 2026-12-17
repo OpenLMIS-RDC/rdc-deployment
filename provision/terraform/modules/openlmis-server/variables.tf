@@ -66,12 +66,6 @@ variable "extra_public_tcp_ports" {
   default     = []
 }
 
-variable "monitoring_cidrs" {
-  description = "CIDRs of the monitoring server allowed to scrape metrics endpoints"
-  type        = list(string)
-  default     = []
-}
-
 variable "extra_sg_ingress" {
   description = "Additional app security group ingress rules sourced from other security groups (e.g. Superset from an ALB)"
   type = list(object({
@@ -80,12 +74,6 @@ variable "extra_sg_ingress" {
     description              = string
   }))
   default = []
-}
-
-variable "monitoring_ports" {
-  description = "Metrics ports opened to monitoring_cidrs: node-exporter (9100), cadvisor (9180)"
-  type        = list(number)
-  default     = [9100, 9180]
 }
 
 variable "create_db" {

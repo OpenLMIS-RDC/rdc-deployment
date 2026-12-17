@@ -128,12 +128,6 @@ variable "reporting_ports" {
   default     = []
 }
 
-variable "monitoring_cidrs" {
-  description = "CIDRs of the monitoring server allowed to scrape node-exporter/cadvisor"
-  type        = list(string)
-  default     = []
-}
-
 variable "db_username" {
   description = "Required when create_db is true"
   type        = string

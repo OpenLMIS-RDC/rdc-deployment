@@ -33,7 +33,6 @@ module "dev" {
   admin_cidrs    = var.admin_cidrs
 
   extra_public_tcp_ports = var.reporting_ports
-  monitoring_cidrs       = var.monitoring_cidrs
 
   extra_sg_ingress = var.superset_enabled ? [{
     port                     = 8088

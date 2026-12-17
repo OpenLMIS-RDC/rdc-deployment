@@ -4,7 +4,6 @@ WORKDIR /stage
 
 COPY log/ ./log/
 COPY cert/ ./cert/
-COPY promtail/ ./promtail/
 COPY reports/ ./reports/
 
 RUN chmod -R 644 ./reports
