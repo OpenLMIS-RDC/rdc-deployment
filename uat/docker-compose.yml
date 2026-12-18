@@ -36,7 +36,10 @@ services:
 
   ui:
     restart: always
-    image: openlmisrdc/ui:${DRC_UI_VERSION}
+    build:
+      context: ./legacy-ui
+      args:
+        DRC_UI_VERSION: ${DRC_UI_VERSION}
     env_file: settings.env
     depends_on:
       consul:
@@ -61,6 +64,7 @@ services:
     env_file: settings.env
     environment:
       BASE_PATH: /v2
+      LEGACY_UI_URL: /legacy
     depends_on:
       consul:
         condition: service_healthy
